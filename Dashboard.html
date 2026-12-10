@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revisión de documentos · MCD</title>
+<style>
+  :root {
+    --fondo: #f6f7f9; --panel: #fff; --borde: #d8dde3; --texto: #1f2328; --suave: #59636e;
+    --azul: #0b5cad; --azul-f: #e8f1fb;
+    --ok: #1a7f37; --ok-f: #dcf5e3; --obs: #8a5a00; --obs-f: #fff4cc;
+    --err: #c62828; --err-f: #fde8e8; --pv: #6f42c1; --pv-f: #f1eafd; --neu: #59636e; --neu-f: #eceff3;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--texto); background: var(--fondo); }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 1px solid var(--borde); background: #fff; border-radius: 6px; padding: 6px 12px; }
+  button:hover:not(:disabled) { background: #f0f2f5; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.primario { background: var(--azul); border-color: var(--azul); color: #fff; }
+  button.primario:hover:not(:disabled) { background: #094c8f; }
+  button.peligro { background: var(--err); border-color: var(--err); color: #fff; }
+  :focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; }
+  a { color: var(--azul); }
+
+  header.top { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 24px; background: var(--panel); border-bottom: 1px solid var(--borde); flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 20px; }
+  .sub { margin: 2px 0 0; color: var(--suave); font-size: 13px; }
+  .acciones { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .usuario { color: var(--suave); font-size: 12px; margin-right: 8px; }
+  main { padding: 16px 24px 40px; max-width: 1500px; margin: 0 auto; }
+  .aviso { margin: 12px 24px 0; padding: 10px 14px; border-radius: 6px; background: var(--azul-f); border: 1px solid #b9d3f0; }
+
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .kpi { text-align: left; background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; padding: 12px 14px; }
+  .kpi .n { font-size: 26px; font-weight: 650; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .kpi .l { color: var(--suave); font-size: 12.5px; }
+  .kpi.activo { border-color: var(--azul); box-shadow: inset 0 0 0 1px var(--azul); }
+  .kpi .barra { height: 3px; border-radius: 2px; margin-bottom: 8px; background: var(--neu-f); }
+
+  .panel { background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; overflow: hidden; }
+  .toolbar { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--borde); flex-wrap: wrap; }
+  .toolbar input[type=search] { flex: 1; min-width: 220px; padding: 6px 10px; border: 1px solid var(--borde); border-radius: 6px; }
+  .toolbar select { padding: 6px 8px; border: 1px solid var(--borde); border-radius: 6px; background: #fff; }
+  .conteo { color: var(--suave); font-size: 12.5px; margin-left: auto; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #eceff3; vertical-align: top; }
+  th { font-size: 12px; font-weight: 600; color: var(--suave); background: #fafbfc; position: sticky; top: 0; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: #f7f9fb; }
+  td .nom { font-weight: 600; }
+  td .cor, .muted { color: var(--suave); font-size: 12.5px; }
+  .vacio { padding: 40px; text-align: center; color: var(--suave); }
+
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .c-ok { color: var(--ok); background: var(--ok-f); }
+  .c-obs { color: var(--obs); background: var(--obs-f); }
+  .c-err { color: var(--err); background: var(--err-f); }
+  .c-pv { color: var(--pv); background: var(--pv-f); }
+  .c-neu { color: var(--neu); background: var(--neu-f); }
+  .c-azul { color: var(--azul); background: var(--azul-f); }
+  .tag { display: inline-block; padding: 0 6px; margin: 1px 2px 1px 0; border-radius: 4px; font-size: 11.5px; background: var(--pv-f); color: var(--pv); }
+
+  .progreso { display: flex; align-items: center; gap: 8px; min-width: 140px; }
+  .pista { flex: 1; height: 6px; border-radius: 3px; background: var(--neu-f); overflow: hidden; display: flex; }
+  .pista span { height: 100%; }
+  .p-ok { background: var(--ok); } .p-err { background: var(--err); } .p-pv { background: var(--pv); }
+  .progreso .t { font-size: 12px; color: var(--suave); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  .fondo-drawer { position: fixed; inset: 0; background: rgba(15, 23, 32, .35); }
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(980px, 100%); background: var(--fondo); box-shadow: -6px 0 24px rgba(0,0,0,.15); overflow-y: auto; }
+  .d-head { position: sticky; top: 0; z-index: 2; background: var(--panel); border-bottom: 1px solid var(--borde); padding: 14px 20px; display: flex; gap: 12px; justify-content: space-between; align-items: flex-start; }
+  .d-head h2 { margin: 0; font-size: 18px; }
+  .d-body { padding: 16px 20px 40px; display: grid; gap: 14px; }
+  .caja { background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; padding: 14px 16px; }
+  .caja h3 { margin: 0 0 10px; font-size: 14px; }
+  .caja.alerta { border-color: #f1b4b4; background: var(--err-f); }
+  .fila { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .casos label { display: inline-flex; gap: 6px; align-items: center; margin-right: 16px; }
+
+  .doc { display: grid; grid-template-columns: 44px 1fr 300px; gap: 12px; padding: 12px 0; border-top: 1px solid #eceff3; }
+  .doc:first-of-type { border-top: 0; }
+  .doc-cod { font-weight: 700; font-size: 15px; text-align: center; padding-top: 2px; }
+  .doc-nom { font-weight: 600; }
+  .hint { font-size: 12.5px; color: var(--suave); margin: 2px 0 6px; }
+  .hint b { color: var(--texto); font-weight: 600; }
+  .file { font-size: 13px; margin-bottom: 4px; word-break: break-word; }
+  .det { font-size: 12.5px; color: var(--suave); }
+  .seg { display: flex; border: 1px solid var(--borde); border-radius: 6px; overflow: hidden; margin-bottom: 6px; }
+  .seg button { flex: 1; border: 0; border-radius: 0; padding: 5px 4px; font-size: 12px; background: #fff; }
+  .seg button + button { border-left: 1px solid var(--borde); }
+  .seg button.on.c-ok, .seg button.on.c-err, .seg button.on.c-pv, .seg button.on.c-neu { font-weight: 700; }
+  .doc textarea, .caja textarea, .caja input[type=text] { width: 100%; border: 1px solid var(--borde); border-radius: 6px; padding: 6px 8px; resize: vertical; }
+  .meta { font-size: 11.5px; color: var(--suave); }
+  .guardando { opacity: .6; }
+
+  .correo-prev label { display: block; font-size: 12px; color: var(--suave); margin: 8px 0 2px; }
+  .correo-prev textarea { min-height: 220px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }
+  .advert { font-size: 12.5px; color: var(--obs); background: var(--obs-f); padding: 6px 10px; border-radius: 6px; margin: 8px 0; }
+
+  .modal { position: fixed; top: 10vh; left: 50%; transform: translateX(-50%); width: min(520px, 94%); background: var(--panel); border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.25); padding: 18px 20px; z-index: 5; }
+  .modal h2 { margin: 0 0 4px; font-size: 17px; }
+  .campo { display: block; margin-top: 10px; }
+  .campo span { display: block; font-size: 12.5px; color: var(--suave); margin-bottom: 3px; }
+  .campo input { width: 100%; border: 1px solid var(--borde); border-radius: 6px; padding: 7px 9px; }
+  .error-form { color: var(--err); font-size: 13px; margin-top: 8px; }
+  #fondoModal { z-index: 4; }
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1f2328; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 90%; z-index: 10; }
+  #toast.ver { opacity: 1; }
+  #toast.error { background: var(--err); }
+  .cargando { padding: 60px; text-align: center; color: var(--suave); }
+
+  @media (max-width: 760px) {
+    .doc { grid-template-columns: 36px 1fr; }
+    .doc-manual { grid-column: 2; }
+    th:nth-child(4), td:nth-child(4) { display: none; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Revisión de documentos</h1>
+    <p class="sub">Maestría en Ciencia de Datos · aspirantes</p>
+  </div>
+  <div class="acciones">
+    <span class="usuario" id="usuario"></span>
+    <button id="btnRecargar" type="button">Actualizar</button>
+    <button id="btnAgregar" type="button">Agregar aspirante</button>
+    <button id="btnValidar" type="button" class="primario">Validar carpetas</button>
+  </div>
+</header>
+<div id="aviso" class="aviso" hidden></div>
+<main>
+  <section id="kpis" class="kpis" aria-label="Resumen"></section>
+  <section class="panel">
+    <div class="toolbar">
+      <input id="buscar" type="search" placeholder="Buscar por nombre o correo" aria-label="Buscar">
+      <select id="filtro" aria-label="Filtrar por etapa"></select>
+      <span id="conteo" class="conteo"></span>
+    </div>
+    <div id="lista"><div class="cargando">Cargando…</div></div>
+  </section>
+</main>
+<div id="fondoDrawer" class="fondo-drawer" hidden></div>
+<aside id="drawer" class="drawer" hidden aria-label="Detalle del aspirante"></aside>
+<div id="fondoModal" class="fondo-drawer" hidden></div>
+<form id="modalAgregar" class="modal" hidden aria-labelledby="tituloAgregar">
+  <h2 id="tituloAgregar">Agregar aspirante</h2>
+  <div class="muted">Para quien no llenó el formulario (por ejemplo, envió su carpeta por correo). Si después llena el formulario, se une a este mismo registro por su correo.</div>
+  <label class="campo"><span>Nombre completo</span><input name="nombre" autocomplete="off"></label>
+  <label class="campo"><span>Correo</span><input name="correo" type="email" required autocomplete="off"></label>
+  <label class="campo"><span>Vínculo de la carpeta de Google Drive</span><input name="carpeta" required placeholder="https://drive.google.com/drive/folders/..." autocomplete="off"></label>
+  <div class="error-form" id="errorAgregar" hidden></div>
+  <div class="fila" style="margin-top:14px; justify-content:flex-end">
+    <button type="button" data-cerrar-modal>Cancelar</button>
+    <button type="submit" class="primario">Agregar y validar</button>
+  </div>
+</form>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+// ─────────────── Estado y utilidades ───────────────
+const E = { datos: null, filtro: '', busqueda: '', abierto: null, correo: null, confirmarEnvio: false };
+const ETAPAS = [
+  { id: 'Sin validar', clase: 'c-neu' },
+  { id: 'Sin acceso', clase: 'c-err' },
+  { id: 'Revisión manual', clase: 'c-obs' },
+  { id: 'Listo para comité', clase: 'c-azul' },
+  { id: 'Decidido · por notificar', clase: 'c-pv' },
+  { id: 'Notificado', clase: 'c-ok' },
+];
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const urlSegura = u => (/^https:\/\//.test(u || '') ? u : '');
+const EN_APPS_SCRIPT = !!(window.google && google.script && google.script.run);
+
+function llamar(fn, ...args) {
+  if (EN_APPS_SCRIPT) {
+    return new Promise((ok, mal) => google.script.run.withSuccessHandler(ok).withFailureHandler(mal)[fn](...args));
+  }
+  return new Promise((ok, mal) => setTimeout(() => {
+    try { ok(JSON.parse(JSON.stringify(DEMO[fn](...args)))); } catch (e) { mal(e); }
+  }, 200));
+}
+
+function toast(msg, error) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'ver' + (error ? ' error' : '');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { t.className = ''; }, error ? 6000 : 2800);
+}
+const msgError = e => (e && e.message) || String(e);
+
+const claseAuto = s => ({ OK: 'c-ok', 'Observación': 'c-obs', 'Con observaciones': 'c-obs', Error: 'c-err', Falta: 'c-err', 'Con errores': 'c-err' }[s] || 'c-neu');
+const claseManual = s => ({ 'Válido': 'c-ok', 'Inválido': 'c-err', 'Por validar': 'c-pv', Pendiente: 'c-neu' }[s] || 'c-neu');
+const claseDecision = s => ({ 'Documentación completa': 'c-ok', 'Requiere correcciones': 'c-err' }[s] || 'c-neu');
+const chip = (txt, clase) => `<span class="chip ${clase}">${esc(txt)}</span>`;
+
+function revisables(a) { return a.docs.filter(d => d.manual_estado); }
+function conteoManual(a) {
+  const r = revisables(a);
+  const n = s => r.filter(d => d.manual_estado === s).length;
+  return { total: r.length, validos: n('Válido'), invalidos: n('Inválido'), porValidar: n('Por validar'), pendientes: n('Pendiente') };
+}
+function etapa(a) {
+  if (!a.validado_en) return 'Sin validar';
+  if (a.acceso !== 'OK') return 'Sin acceso';
+  if (conteoManual(a).pendientes) return 'Revisión manual';
+  if (!a.decision || a.decision === 'Pendiente') return 'Listo para comité';
+  if (!a.notificado_en) return 'Decidido · por notificar';
+  return 'Notificado';
+}
+const claseEtapa = id => (ETAPAS.find(x => x.id === id) || {}).clase || 'c-neu';
+const casos = a => (a.casos_especiales || '').split(',').map(s => s.trim()).filter(Boolean);
+const actual = () => E.datos.aspirantes.find(a => a.correo === E.correo);
+const defDoc = cod => E.datos.documentos.find(d => d.codigo === cod);
+
+// ─────────────── Carga ───────────────
+async function cargar() {
+  try {
+    E.datos = await llamar('obtenerDatos');
+    $('#usuario').textContent = E.datos.usuario ? 'Sesión: ' + E.datos.usuario : '';
+    if (!EN_APPS_SCRIPT) mostrarAviso('Vista de demostración con datos ficticios. Instalada en Google Apps Script, el dashboard usa las carpetas reales.');
+    else if (!E.datos.aspirantes.length) mostrarAviso('Aún no hay aspirantes en el tablero. Presiona «Validar carpetas» para leer las respuestas del formulario.');
+    else $('#aviso').hidden = true;
+    pintar();
+  } catch (e) {
+    $('#lista').innerHTML = `<div class="vacio">No se pudieron cargar los datos: ${esc(msgError(e))}</div>`;
+  }
+}
+function mostrarAviso(t) { const a = $('#aviso'); a.textContent = t; a.hidden = false; }
+
+async function validar(correo) {
+  const btn = correo ? document.querySelector('[data-accion=revalidar]') : $('#btnValidar');
+  const txt = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Validando…'; }
+  try {
+    const r = await llamar('validarYObtener', correo || null);
+    E.datos = r.datos;
+    $('#aviso').hidden = true;
+    pintar();
+    if (E.correo) pintarDetalle();
+    toast(r.resumen);
+  } catch (e) { toast('Error al validar: ' + msgError(e), true); }
+  finally { if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = txt; } }
+}
+
+// ─────────────── Tablero ───────────────
+function pintar() {
+  const asps = E.datos.aspirantes.map(a => Object.assign(a, { _etapa: etapa(a) }));
+  pintarKpis(asps);
+  pintarFiltro();
+  pintarLista(asps);
+}
+
+function pintarKpis(asps) {
+  const tiles = [{ id: '', l: 'Aspirantes', n: asps.length, clase: 'c-neu' },
+    { id: 'auto-errores', l: 'Con errores automáticos', n: asps.filter(a => a.validado_en && a.estado_auto === 'Con errores').length, clase: 'c-err' }]
+    .concat(ETAPAS.map(e => ({ id: e.id, l: e.id, n: asps.filter(a => a._etapa === e.id).length, clase: e.clase })));
+  $('#kpis').innerHTML = tiles.map(t => `
+    <button type="button" class="kpi ${E.filtro === t.id ? 'activo' : ''}" data-filtro="${esc(t.id)}" aria-pressed="${E.filtro === t.id}">
+      <div class="barra ${t.clase}" style="background: currentColor"></div>
+      <div class="n">${t.n}</div><div class="l">${esc(t.l)}</div>
+    </button>`).join('');
+}
+
+function pintarFiltro() {
+  const opciones = [['', 'Todas las etapas'], ['auto-errores', 'Con errores automáticos']].concat(ETAPAS.map(e => [e.id, e.id]));
+  $('#filtro').innerHTML = opciones.map(([v, l]) => `<option value="${esc(v)}" ${E.filtro === v ? 'selected' : ''}>${esc(l)}</option>`).join('');
+}
+
+function filtrados(asps) {
+  const q = E.busqueda.trim().toLowerCase();
+  return asps.filter(a => {
+    if (E.filtro === 'auto-errores' && !(a.validado_en && a.estado_auto === 'Con errores')) return false;
+    if (E.filtro && E.filtro !== 'auto-errores' && a._etapa !== E.filtro) return false;
+    return !q || (a.nombre + ' ' + a.correo).toLowerCase().includes(q);
+  });
+}
+
+function barraManual(a) {
+  const c = conteoManual(a);
+  if (!c.total) return '<span class="muted">—</span>';
+  const pct = n => (100 * n / c.total).toFixed(1) + '%';
+  return `<div class="progreso" title="${c.validos} válidos, ${c.invalidos} inválidos, ${c.porValidar} por validar, ${c.pendientes} pendientes">
+    <div class="pista"><span class="p-ok" style="width:${pct(c.validos)}"></span><span class="p-err" style="width:${pct(c.invalidos)}"></span><span class="p-pv" style="width:${pct(c.porValidar)}"></span></div>
+    <span class="t">${c.total - c.pendientes}/${c.total}</span></div>
+    ${c.invalidos ? `<div class="muted">${c.invalidos} inválido${c.invalidos > 1 ? 's' : ''}</div>` : ''}
+    ${c.porValidar ? `<div class="muted">${c.porValidar} por validar</div>` : ''}`;
+}
+
+function pintarLista(asps) {
+  const lista = filtrados(asps);
+  $('#conteo').textContent = lista.length + ' de ' + asps.length;
+  if (!lista.length) { $('#lista').innerHTML = '<div class="vacio">No hay aspirantes con ese filtro.</div>'; return; }
+  $('#lista').innerHTML = `<table>
+    <thead><tr><th>Aspirante</th><th>Validación automática</th><th>Revisión manual</th><th>Casos especiales</th><th>Decisión</th><th>Etapa</th></tr></thead>
+    <tbody>${lista.map(a => `
+      <tr data-correo="${esc(a.correo)}" tabindex="0">
+        <td><div class="nom">${esc(a.nombre || '(sin nombre)')}</div><div class="cor">${esc(a.correo)}</div></td>
+        <td>${a.validado_en ? chip(a.acceso === 'OK' ? a.estado_auto : a.acceso, claseAuto(a.acceso === 'OK' ? a.estado_auto : 'Error')) + `<div class="muted">${esc(a.resumen_auto)}</div>` : chip('Sin validar', 'c-neu')}</td>
+        <td>${barraManual(a)}</td>
+        <td>${casos(a).map(c => `<span class="tag">${esc(c)}</span>`).join('') || '<span class="muted">—</span>'}</td>
+        <td>${chip(a.decision || 'Pendiente', claseDecision(a.decision))}</td>
+        <td>${chip(a._etapa, claseEtapa(a._etapa))}</td>
+      </tr>`).join('')}</tbody></table>`;
+}
+
+// ─────────────── Detalle del aspirante ───────────────
+function abrir(correo) {
+  E.correo = correo; E.confirmarEnvio = false;
+  $('#drawer').hidden = false; $('#fondoDrawer').hidden = false;
+  pintarDetalle();
+  $('#drawer').scrollTop = 0;
+  $('#drawer').querySelector('[data-accion=cerrar]').focus();
+}
+function cerrar() {
+  E.correo = null;
+  $('#drawer').hidden = true; $('#fondoDrawer').hidden = true;
+}
+
+function pintarDetalle() {
+  const a = actual();
+  if (!a) { cerrar(); return; }
+  const carpeta = urlSegura(a.carpeta_url);
+  const c = conteoManual(a);
+  $('#drawer').innerHTML = `
+    <div class="d-head">
+      <div>
+        <h2>${esc(a.nombre || '(sin nombre)')}</h2>
+        <div class="muted">${esc(a.correo)}${carpeta ? ` · <a href="${esc(carpeta)}" target="_blank" rel="noopener">Abrir carpeta en Drive</a>` : ''}</div>
+        <div class="muted">${a.validado_en ? 'Validado automáticamente: ' + esc(a.validado_en) : 'Aún no se valida'}</div>
+      </div>
+      <div class="fila">
+        ${chip(a._etapa || etapa(a), claseEtapa(a._etapa || etapa(a)))}
+        <button type="button" data-accion="revalidar">Revalidar carpeta</button>
+        <button type="button" data-accion="cerrar" aria-label="Cerrar">✕</button>
+      </div>
+    </div>
+    <div class="d-body">
+      ${a.validado_en && a.acceso !== 'OK' ? `<div class="caja alerta"><b>${esc(a.acceso)}.</b> ${esc(a.resumen_auto)}</div>` : ''}
+      <div class="caja" id="cajaCarpeta">${htmlCarpeta(a)}</div>
+      <div class="caja casos">
+        <h3>Casos especiales <span class="muted">(se validan aparte)</span></h3>
+        ${E.datos.casosEspeciales.map(cs => `<label><input type="checkbox" data-accion="caso" value="${esc(cs)}" ${casos(a).includes(cs) ? 'checked' : ''}> ${esc(cs)}</label>`).join('')}
+      </div>
+      <div class="caja">
+        <h3>Documentos <span class="muted">· revisión manual ${c.total - c.pendientes}/${c.total}</span></h3>
+        ${a.docs.length ? a.docs.map((d, i) => htmlDoc(d, i)).join('') : '<div class="muted">Sin documentos registrados. Valida la carpeta primero.</div>'}
+      </div>
+      <div class="caja" id="cajaDecision">${htmlDecision(a)}</div>
+      <div class="caja" id="cajaCorreo">${htmlCorreo(a)}</div>
+    </div>`;
+}
+
+function htmlCarpeta(a) {
+  const url = urlSegura(a.carpeta_url);
+  return `<h3>Carpeta de Drive <span class="muted">· origen: ${esc(a.origen || 'Formulario')}${a.carpeta_manual ? ', vínculo corregido a mano' : ''}</span></h3>
+    <div class="fila">
+      ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener" style="word-break:break-all">${esc(url)}</a>` : '<span class="muted">Sin vínculo</span>'}
+      <button type="button" data-accion="editarCarpeta">Cambiar carpeta</button>
+    </div>
+    <div id="formCarpeta"></div>`;
+}
+
+function htmlDoc(d, i) {
+  const def = defDoc(d.codigo);
+  const url = urlSegura(d.url);
+  const archivo = d.file_id
+    ? `${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(d.archivo)}</a>` : esc(d.archivo)} <span class="muted">· ${esc(d.tamano_kb)} KB</span>`
+    : '<span class="muted">Sin archivo</span>';
+  const manual = d.manual_estado ? `
+      <div class="seg" role="group" aria-label="Revisión manual de ${esc(d.codigo)}">
+        ${E.datos.estadosManuales.map(s => `<button type="button" data-accion="manual" data-i="${i}" data-estado="${esc(s)}" aria-pressed="${d.manual_estado === s}" class="${d.manual_estado === s ? 'on ' + claseManual(s) : ''}">${esc(s)}</button>`).join('')}
+      </div>
+      <textarea data-accion="nota" data-i="${i}" rows="2" aria-label="Nota" placeholder="Nota (si es inválido, va en el correo)">${esc(d.manual_nota)}</textarea>
+      ${d.revisado_en ? `<div class="meta">${esc(d.revisado_por)} · ${esc(d.revisado_en)}</div>` : ''}`
+    : `<span class="muted">${d.codigo === '?' ? 'Renombrar o eliminar' : 'Nada que revisar'}</span>`;
+  return `<div class="doc" id="doc-${i}">
+    <div class="doc-cod">${esc(d.codigo)}</div>
+    <div>
+      <div class="doc-nom">${esc(def ? def.nombre : d.documento)}</div>
+      ${def ? `<div class="hint"><b>Verificar:</b> ${esc(def.revisar)}</div>` : ''}
+      <div class="file">${archivo}</div>
+      <div>${chip('Auto: ' + d.auto_estado, claseAuto(d.auto_estado))} ${d.auto_detalle ? `<span class="det">${esc(d.auto_detalle)}</span>` : ''}</div>
+    </div>
+    <div class="doc-manual">${manual}</div>
+  </div>`;
+}
+
+function htmlDecision(a) {
+  return `<h3>Decisión del comité</h3>
+    <div class="seg" role="radiogroup" aria-label="Decisión" style="max-width:560px">
+      ${E.datos.decisiones.map(s => `<button type="button" data-accion="decision" data-valor="${esc(s)}" aria-pressed="${(a.decision || 'Pendiente') === s}" class="${(a.decision || 'Pendiente') === s ? 'on ' + claseDecision(s) : ''}">${esc(s)}</button>`).join('')}
+    </div>
+    <label class="muted" for="comentario">Comentarios del comité (se incluyen en el correo)</label>
+    <textarea id="comentario" rows="3">${esc(a.comentario_comite)}</textarea>
+    <div class="fila" style="margin-top:8px"><button type="button" class="primario" data-accion="guardarDecision">Guardar comentario</button></div>`;
+}
+
+function htmlCorreo(a) {
+  const c = conteoManual(a);
+  const decidido = a.decision && a.decision !== 'Pendiente';
+  const avisos = [];
+  if (!decidido) avisos.push('El correo se habilita cuando el comité registre una decisión.');
+  if (c.pendientes) avisos.push(`Hay ${c.pendientes} documento(s) sin revisión manual.`);
+  if (c.porValidar) avisos.push(`Hay ${c.porValidar} documento(s) por validar (casos especiales).`);
+  if (a.decision === 'Documentación completa' && (c.invalidos || a.estado_auto === 'Con errores')) avisos.push('La decisión es «completa», pero hay documentos inválidos o con errores.');
+  return `<h3>Aviso al aspirante</h3>
+    <div class="muted">${a.notificado_en ? `Notificado el ${esc(a.notificado_en)} por ${esc(a.notificado_por)}` : 'Aún no se le ha notificado.'}</div>
+    ${avisos.map(t => `<div class="advert">${esc(t)}</div>`).join('')}
+    <div class="fila" style="margin-top:8px"><button type="button" data-accion="prevCorreo" ${decidido ? '' : 'disabled'}>${a.notificado_en ? 'Preparar un nuevo correo' : 'Preparar correo'}</button></div>
+    <div id="prevCorreo"></div>`;
+}
+
+// ─────────────── Acciones ───────────────
+async function guardarManual(i, estado) {
+  const a = actual(); const d = a.docs[i];
+  const el = document.getElementById('doc-' + i);
+  const nota = el.querySelector('textarea').value;
+  const previo = { manual_estado: d.manual_estado, manual_nota: d.manual_nota };
+  Object.assign(d, { manual_estado: estado, manual_nota: nota });
+  refrescarDoc(i, true);
+  try {
+    Object.assign(d, await llamar('guardarRevisionManual', a.correo, d.codigo, d.file_id, estado, nota));
+  } catch (e) {
+    Object.assign(d, previo);
+    toast('No se guardó: ' + msgError(e), true);
+  }
+  refrescarDoc(i, false);
+  pintar();
+  document.getElementById('cajaCorreo').innerHTML = htmlCorreo(a);
+}
+
+function refrescarDoc(i, guardando) {
+  const el = document.getElementById('doc-' + i);
+  if (!el) return;
+  el.outerHTML = htmlDoc(actual().docs[i], i);
+  document.getElementById('doc-' + i).classList.toggle('guardando', guardando);
+}
+
+async function guardarCasos() {
+  const a = actual();
+  const sel = [...document.querySelectorAll('[data-accion=caso]:checked')].map(x => x.value);
+  const previo = a.casos_especiales;
+  a.casos_especiales = sel.join(', ');
+  pintar();
+  try { await llamar('guardarAspirante', a.correo, { casos_especiales: sel }); toast('Casos especiales guardados'); }
+  catch (e) { a.casos_especiales = previo; pintar(); pintarDetalle(); toast('No se guardó: ' + msgError(e), true); }
+}
+
+async function guardarDecision(valor) {
+  const a = actual();
+  const cambios = { comentario_comite: $('#comentario').value };
+  if (valor) cambios.decision = valor;
+  try {
+    Object.assign(a, await llamar('guardarAspirante', a.correo, cambios));
+    pintar();
+    document.getElementById('cajaDecision').innerHTML = htmlDecision(a);
+    document.getElementById('cajaCorreo').innerHTML = htmlCorreo(a);
+    toast('Decisión guardada');
+  } catch (e) { toast('No se guardó: ' + msgError(e), true); }
+}
+
+function editarCarpeta() {
+  const a = actual();
+  $('#formCarpeta').innerHTML = `
+    <label class="campo"><span>Nuevo vínculo de la carpeta</span><input id="nuevaCarpeta" value="${esc(a.carpeta_manual || a.carpeta_url)}" placeholder="https://drive.google.com/drive/folders/..."></label>
+    <div class="muted" style="margin-top:4px">Tiene prioridad sobre el vínculo del formulario. ${a.carpeta_manual ? 'Déjalo vacío para volver a usar el del formulario.' : ''}</div>
+    <div class="fila" style="margin-top:8px"><button type="button" class="primario" data-accion="guardarCarpeta">Guardar y validar</button><button type="button" data-accion="cancelarCarpeta">Cancelar</button></div>`;
+  $('#nuevaCarpeta').focus();
+}
+
+async function guardarCarpeta(btn) {
+  const a = actual();
+  btn.disabled = true; btn.textContent = 'Validando…';
+  try {
+    const r = await llamar('cambiarCarpeta', a.correo, $('#nuevaCarpeta').value);
+    E.datos = r.datos; pintar(); pintarDetalle();
+    toast('Carpeta actualizada. ' + r.resumen);
+  } catch (e) { btn.disabled = false; btn.textContent = 'Guardar y validar'; toast(msgError(e), true); }
+}
+
+function abrirModalAgregar() {
+  const f = $('#modalAgregar');
+  f.reset(); $('#errorAgregar').hidden = true;
+  f.hidden = false; $('#fondoModal').hidden = false;
+  f.querySelector('input').focus();
+}
+function cerrarModalAgregar() { $('#modalAgregar').hidden = true; $('#fondoModal').hidden = true; }
+
+async function enviarAgregar(ev) {
+  ev.preventDefault();
+  const f = ev.target, btn = f.querySelector('[type=submit]');
+  const datos = { nombre: f.nombre.value, correo: f.correo.value, carpeta: f.carpeta.value };
+  btn.disabled = true; btn.textContent = 'Validando…'; $('#errorAgregar').hidden = true;
+  try {
+    const r = await llamar('agregarAspirante', datos);
+    E.datos = r.datos; $('#aviso').hidden = true;
+    cerrarModalAgregar(); pintar();
+    abrir(datos.correo.trim().toLowerCase());
+    toast('Aspirante agregado. ' + r.resumen);
+  } catch (e) { $('#errorAgregar').textContent = msgError(e); $('#errorAgregar').hidden = false; }
+  finally { btn.disabled = false; btn.textContent = 'Agregar y validar'; }
+}
+
+async function prepararCorreo() {
+  const a = actual();
+  const caja = $('#prevCorreo');
+  caja.innerHTML = '<div class="muted">Preparando…</div>';
+  try {
+    const c = await llamar('vistaPreviaCorreo', a.correo);
+    E.confirmarEnvio = false;
+    caja.innerHTML = `<div class="correo-prev">
+      <label>Para</label><div>${esc(c.para)}</div>
+      <label for="asunto">Asunto</label><input type="text" id="asunto" value="${esc(c.asunto)}">
+      <label for="cuerpo">Mensaje (puedes editarlo antes de enviar)</label><textarea id="cuerpo">${esc(c.cuerpo)}</textarea>
+      <div class="fila" style="margin-top:8px"><button type="button" class="primario" data-accion="enviar">Enviar correo</button><button type="button" data-accion="cancelarCorreo">Cancelar</button></div>
+    </div>`;
+  } catch (e) { caja.innerHTML = ''; toast('No se pudo preparar: ' + msgError(e), true); }
+}
+
+async function enviar(btn) {
+  const a = actual();
+  if (!E.confirmarEnvio) {
+    E.confirmarEnvio = true;
+    btn.textContent = 'Confirmar envío a ' + a.correo;
+    btn.classList.replace('primario', 'peligro');
+    return;
+  }
+  btn.disabled = true; btn.textContent = 'Enviando…';
+  try {
+    const r = await llamar('enviarCorreo', a.correo, $('#asunto').value, $('#cuerpo').value);
+    Object.assign(a, { notificado_en: r.notificado_en, notificado_por: r.notificado_por });
+    pintar();
+    document.getElementById('cajaCorreo').innerHTML = htmlCorreo(a);
+    toast('Correo enviado' + (r.cuotaRestante != null ? ` · quedan ${r.cuotaRestante} envíos hoy` : ''));
+  } catch (e) {
+    btn.disabled = false; btn.textContent = 'Enviar correo'; btn.classList.replace('peligro', 'primario'); E.confirmarEnvio = false;
+    toast('No se envió: ' + msgError(e), true);
+  }
+}
+
+// ─────────────── Eventos ───────────────
+$('#btnValidar').addEventListener('click', () => validar(null));
+$('#btnRecargar').addEventListener('click', cargar);
+$('#btnAgregar').addEventListener('click', abrirModalAgregar);
+$('#modalAgregar').addEventListener('submit', enviarAgregar);
+$('#modalAgregar').addEventListener('click', e => { if (e.target.closest('[data-cerrar-modal]')) cerrarModalAgregar(); });
+$('#fondoModal').addEventListener('click', cerrarModalAgregar);
+$('#buscar').addEventListener('input', e => { E.busqueda = e.target.value; pintar(); });
+$('#filtro').addEventListener('change', e => { E.filtro = e.target.value; pintar(); });
+$('#kpis').addEventListener('click', e => {
+  const b = e.target.closest('[data-filtro]');
+  if (b) { E.filtro = E.filtro === b.dataset.filtro ? '' : b.dataset.filtro; pintar(); }
+});
+$('#lista').addEventListener('click', e => { const tr = e.target.closest('tr[data-correo]'); if (tr) abrir(tr.dataset.correo); });
+$('#lista').addEventListener('keydown', e => {
+  const tr = e.target.closest('tr[data-correo]');
+  if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); abrir(tr.dataset.correo); }
+});
+$('#fondoDrawer').addEventListener('click', cerrar);
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (!$('#modalAgregar').hidden) cerrarModalAgregar();
+  else if (E.correo) cerrar();
+});
+
+$('#drawer').addEventListener('click', e => {
+  const b = e.target.closest('[data-accion]');
+  if (!b || b.disabled) return;
+  const acc = b.dataset.accion;
+  if (acc === 'cerrar') cerrar();
+  else if (acc === 'revalidar') validar(E.correo);
+  else if (acc === 'manual') guardarManual(+b.dataset.i, b.dataset.estado);
+  else if (acc === 'decision') guardarDecision(b.dataset.valor);
+  else if (acc === 'guardarDecision') guardarDecision(null);
+  else if (acc === 'prevCorreo') prepararCorreo();
+  else if (acc === 'cancelarCorreo') $('#prevCorreo').innerHTML = '';
+  else if (acc === 'editarCarpeta') editarCarpeta();
+  else if (acc === 'cancelarCarpeta') $('#formCarpeta').innerHTML = '';
+  else if (acc === 'guardarCarpeta') guardarCarpeta(b);
+  else if (acc === 'enviar') enviar(b);
+});
+$('#drawer').addEventListener('change', e => { if (e.target.dataset.accion === 'caso') guardarCasos(); });
+$('#drawer').addEventListener('focusout', e => {
+  const t = e.target;
+  if (t.dataset.accion !== 'nota') return;
+  const d = actual() && actual().docs[+t.dataset.i];
+  if (d && t.value.trim() !== (d.manual_nota || '').trim()) guardarManual(+t.dataset.i, d.manual_estado);
+});
+
+// ─────────────── Demostración (solo fuera de Apps Script) ───────────────
+const DEMO = EN_APPS_SCRIPT ? null : crearDemo();
+
+function crearDemo() {
+  const documentos = [
+    ['1a', 'Solicitud de ingreso', 'Generada en RegistroPI; los datos coinciden con el aspirante.'],
+    ['1b', 'Formato único de pago', 'Corresponde al aspirante y al ciclo vigente.'],
+    ['1c', 'Comprobante de pago', 'Pago liquidado; referencia y monto coinciden con el formato (1b); fecha dentro del plazo.'],
+    ['2', 'Acta de nacimiento', 'Completa y legible; el nombre coincide con la solicitud.'],
+    ['3', 'CURP / Forma migratoria', 'CURP correcta; en extranjeros, forma migratoria vigente.'],
+    ['4', 'Certificado total de estudios', 'Certificado total (no parcial); legalizado si es de otro estado. Prórroga: kárdex + comprobante de trámite en un PDF.'],
+    ['5', 'Copia del título', 'Ambas caras; legalizado si es de otro estado. Prórroga: acta de titulación + comprobante de trámite en un PDF.'],
+    ['6', 'Acreditación de inglés (B1 MCERL)', 'Nivel B1 o superior del MCERL; fecha de emisión no mayor a un año.'],
+    ['7', 'Carta de exposición de motivos', 'Firmada y con fecha.'],
+    ['8', 'CV personal', 'Actualizado.'],
+    ['9', 'CVU Ciencia y Tecnología', 'PDF generado en la plataforma de SECIHTI, con número de CVU.'],
+    ['10', 'EXANI III', 'Constancia de resultados; fecha dentro de la vigencia aceptada.'],
+    ['11', 'Protocolo de investigación', 'Completo, con el formato solicitado.'],
+    ['12a', 'Formato único de pago · Curso propedéutico', 'Corresponde al aspirante y al ciclo vigente.'],
+    ['12b', 'Comprobante de pago · Curso propedéutico', 'Pago liquidado dentro del plazo.'],
+  ].map(([codigo, nombre, revisar]) => ({ codigo, nombre, revisar }));
+  let sec = 0;
+  const docs = (correo, manualBase, cambios = {}) => {
+    const lista = [];
+    documentos.forEach(def => {
+      const c = cambios[def.codigo] || {};
+      if (c.falta) {
+        lista.push({ correo, codigo: def.codigo, documento: def.nombre, archivo: '', file_id: '', url: '', tamano_kb: '', auto_estado: 'Falta', auto_detalle: `No hay ningún archivo cuyo nombre empiece con "${def.codigo}"`, manual_estado: '', manual_nota: '', revisado_por: '', revisado_en: '' });
+        return;
+      }
+      lista.push(Object.assign({ correo, codigo: def.codigo, documento: def.nombre, archivo: `${def.codigo} ${def.nombre.split(' · ')[0]}.pdf`, file_id: 'demo' + (++sec), url: '',
+        tamano_kb: String(120 + (sec * 37) % 360), auto_estado: 'OK', auto_detalle: '',
+        manual_estado: manualBase, manual_nota: '', revisado_por: manualBase !== 'Pendiente' ? 'comite@example.com' : '', revisado_en: manualBase !== 'Pendiente' ? '2026-12-08 11:20' : '' }, c));
+    });
+    return lista;
+  };
+  const asp = (correo, nombre, extra, documentosAsp) => Object.assign({ correo, nombre, carpeta_url: '', folder_id: 'x', acceso: 'OK', estado_auto: 'OK',
+    resumen_auto: 'Todos los documentos cumplen el formato', validado_en: '2026-12-09 18:05', casos_especiales: '', decision: 'Pendiente', comentario_comite: '', notificado_en: '', notificado_por: '', docs: documentosAsp }, extra);
+
+  const carlos = docs('carlos.mendez@example.com', 'Pendiente', {
+    '5': { falta: true },
+    '6': { tamano_kb: '784.2', auto_estado: 'Error', auto_detalle: 'Pesa 784.2 KB; el máximo es 512 KB' },
+    '1c': { manual_estado: 'Válido', revisado_por: 'comite@example.com', revisado_en: '2026-12-09 10:02' },
+  });
+  carlos.push({ correo: 'carlos.mendez@example.com', codigo: '?', documento: 'Archivo no reconocido', archivo: 'Titulo escaneado.jpg', file_id: 'demo-x1', url: '', tamano_kb: '1200', auto_estado: 'Observación', auto_detalle: 'El nombre no empieza con un código de documento', manual_estado: '', manual_nota: '', revisado_por: '', revisado_en: '' });
+  const miguel = docs('miguel.torres@example.com', 'Pendiente');
+  miguel.splice(9, 1, ...[0, 1].map(k => ({ correo: 'miguel.torres@example.com', codigo: '8', documento: 'CV personal', archivo: k ? '8 CV (versión final).pdf' : '8 CV.pdf', file_id: 'demo-m' + k, url: '', tamano_kb: '210', auto_estado: 'Observación', auto_detalle: 'Hay 2 archivos con el código 8', manual_estado: 'Pendiente', manual_nota: '', revisado_por: '', revisado_en: '' })));
+
+  const datos = {
+    documentos, casosEspeciales: ['Extranjero', 'Otro estado (legalización)', 'Prórroga certificado', 'Prórroga título'],
+    decisiones: ['Pendiente', 'Documentación completa', 'Requiere correcciones'], estadosManuales: ['Pendiente', 'Válido', 'Inválido', 'Por validar'],
+    usuario: 'comite@example.com', correoCoordinacion: 'mcd@example.com', tamanoMaxKb: 512,
+    aspirantes: [
+      asp('ana.lopez@example.com', 'Ana López Rivera', { decision: 'Documentación completa', notificado_en: '2026-12-09 12:40', notificado_por: 'comite@example.com' }, docs('ana.lopez@example.com', 'Válido')),
+      asp('carlos.mendez@example.com', 'Carlos Méndez Ruiz', { estado_auto: 'Con errores', resumen_auto: '1 faltante, 1 con error, 1 observación' }, carlos),
+      asp('daniela.ortiz@example.com', 'Daniela Ortiz Salas', { decision: 'Requiere correcciones', comentario_comite: 'Por favor sube una constancia de inglés vigente.' },
+        docs('daniela.ortiz@example.com', 'Válido', { '6': { manual_estado: 'Inválido', manual_nota: 'La constancia es de marzo de 2025; tiene más de un año' } })),
+      asp('jorge.ramirez@example.com', 'Jorge Ramírez Peña', { acceso: 'Sin acceso', estado_auto: 'Con errores', resumen_auto: 'No se puede abrir la carpeta: no está compartida con mcd@example.com o fue eliminada' }, []),
+      asp('lucia.hernandez@example.com', 'Lucía Hernández Gil', { casos_especiales: 'Prórroga título' },
+        docs('lucia.hernandez@example.com', 'Válido', { '5': { manual_estado: 'Por validar', manual_nota: 'Prórroga: acta de titulación + comprobante de trámite' }, '11': { manual_estado: 'Pendiente', revisado_por: '', revisado_en: '' }, '12b': { manual_estado: 'Pendiente', revisado_por: '', revisado_en: '' } })),
+      asp('miguel.torres@example.com', 'Miguel Torres Vega', { estado_auto: 'Con observaciones', resumen_auto: '2 observaciones' }, miguel),
+      asp('sofia.castillo@example.com', 'Sofía Castillo Ávila', { casos_especiales: 'Otro estado (legalización)' }, docs('sofia.castillo@example.com', 'Válido')),
+      asp('roberto.nunez@example.com', 'Roberto Núñez Lara', { validado_en: '', acceso: '', estado_auto: '', resumen_auto: '' }, []),
+    ],
+  };
+  const buscar = c => datos.aspirantes.find(a => a.correo === c);
+  const ahora = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
+  return {
+    obtenerDatos: () => datos,
+    validarYObtener: c => {
+      datos.aspirantes.filter(a => !c || a.correo === c).forEach(a => { if (!a.validado_en) { Object.assign(a, { validado_en: ahora(), acceso: 'Sin carpeta', estado_auto: 'Con errores', resumen_auto: 'No compartió el vínculo de su carpeta' }); } else a.validado_en = ahora(); });
+      return { resumen: 'Se validaron ' + (c ? 1 : datos.aspirantes.length) + ' de ' + datos.aspirantes.length + ' aspirantes. (demo)', datos };
+    },
+    guardarRevisionManual: (c, cod, id, estado, nota) => {
+      const d = buscar(c).docs.find(x => x.codigo === cod && x.file_id === id);
+      return Object.assign(d, { manual_estado: estado, manual_nota: nota.trim(), revisado_por: datos.usuario, revisado_en: ahora() }) && { manual_estado: estado, manual_nota: nota.trim(), revisado_por: datos.usuario, revisado_en: ahora() };
+    },
+    guardarAspirante: (c, cambios) => {
+      const r = {};
+      if ('casos_especiales' in cambios) r.casos_especiales = cambios.casos_especiales.join(', ');
+      if ('decision' in cambios) r.decision = cambios.decision;
+      if ('comentario_comite' in cambios) r.comentario_comite = cambios.comentario_comite.trim();
+      Object.assign(buscar(c), r);
+      return r;
+    },
+    vistaPreviaCorreo: c => {
+      const a = buscar(c);
+      const lineas = [];
+      if (a.acceso !== 'OK') lineas.push('- No pudimos abrir tu carpeta de Google Drive. Verifica que esté compartida con ' + datos.correoCoordinacion + '.');
+      else a.docs.forEach(d => {
+        const et = d.codigo + '. ' + d.documento;
+        if (d.auto_estado === 'Falta') lineas.push(`- ${et}: no lo encontramos en tu carpeta (el nombre del archivo debe empezar con "${d.codigo}").`);
+        else if (d.codigo === '?') lineas.push(`- Archivo "${d.archivo}": el nombre no empieza con el número de un documento de la lista.`);
+        else if (d.manual_estado === 'Inválido') lineas.push(`- ${et}: ${d.manual_nota || 'el documento no es válido'}.`);
+        else if (d.auto_estado === 'Error' && d.manual_estado !== 'Válido') lineas.push(`- ${et}: ${d.auto_detalle}.`);
+      });
+      const completa = a.decision === 'Documentación completa';
+      let cuerpo = `Hola, ${a.nombre}:\n\n` + (completa
+        ? 'El comité revisó los documentos de tu carpeta y tu documentación está completa. No necesitas hacer cambios.\n'
+        : 'El comité revisó los documentos de tu carpeta. Para continuar con tu proceso, necesitas atender lo siguiente:\n\n' + (lineas.join('\n') || '- (Ver comentarios del comité)') +
+          '\n\nRecuerda: cada documento debe estar en PDF, pesar como máximo 512 KB y su nombre debe empezar con su número (por ejemplo, "1a Solicitud de ingreso.pdf"). Sube las correcciones a la misma carpeta.\n');
+      if (a.comentario_comite) cuerpo += '\nComentarios del comité:\n' + a.comentario_comite + '\n';
+      cuerpo += '\nSaludos,\nMaestría en Ciencia de Datos · CUCEA';
+      return { para: a.correo, asunto: completa ? 'MCD · Tu documentación está completa' : 'MCD · Correcciones en tu documentación', cuerpo };
+    },
+    agregarAspirante: d => {
+      const correo = (d.correo || '').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) throw new Error('Escribe un correo válido.');
+      if (!/\/folders\/[\w-]{10,}/.test(d.carpeta)) throw new Error('El vínculo no es de una carpeta de Google Drive (debe contener /folders/...).');
+      if (buscar(correo)) throw new Error('Ya existe un aspirante con el correo ' + correo + '. Ábrelo y usa «Cambiar carpeta».');
+      datos.aspirantes.push(asp(correo, d.nombre.trim(), { origen: 'Manual', carpeta_url: d.carpeta.trim(), carpeta_manual: d.carpeta.trim(), validado_en: ahora() }, docs(correo, 'Pendiente')));
+      return { resumen: 'Se validó 1 aspirante. (demo)', datos };
+    },
+    cambiarCarpeta: (c, url) => {
+      if (url.trim() && !/\/folders\/[\w-]{10,}/.test(url)) throw new Error('El vínculo no es de una carpeta de Google Drive (debe contener /folders/...).');
+      const a = buscar(c);
+      Object.assign(a, { carpeta_manual: url.trim(), carpeta_url: url.trim(), validado_en: ahora() });
+      if (a.acceso !== 'OK' && url.trim()) Object.assign(a, { acceso: 'OK', estado_auto: 'OK', resumen_auto: 'Todos los documentos cumplen el formato', docs: docs(c, 'Pendiente') });
+      return { resumen: 'Se validó 1 aspirante. (demo)', datos };
+    },
+    enviarCorreo: c => {
+      const r = { notificado_en: ahora(), notificado_por: datos.usuario, cuotaRestante: 99 };
+      Object.assign(buscar(c), r);
+      return r;
+    },
+  };
+}
+
+cargar();
+</script>
+</body>
+</html>
