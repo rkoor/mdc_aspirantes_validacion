@@ -51,7 +51,8 @@ const DECISION = { PENDIENTE: 'Pendiente', COMPLETA: 'Documentación completa', 
 const CASOS_ESPECIALES = ['Extranjero', 'Otro estado (legalización)', 'Prórroga certificado', 'Prórroga título'];
 
 const COLS_ASP = ['correo', 'nombre', 'carpeta_url', 'folder_id', 'acceso', 'estado_auto', 'resumen_auto',
-  'validado_en', 'casos_especiales', 'decision', 'comentario_comite', 'notificado_en', 'notificado_por'];
+  'validado_en', 'casos_especiales', 'decision', 'comentario_comite', 'notificado_en', 'notificado_por',
+  'carpeta_manual', 'origen'];
 const COLS_DOC = ['correo', 'codigo', 'documento', 'archivo', 'file_id', 'url', 'tamano_kb', 'modificado',
   'auto_estado', 'auto_detalle', 'manual_estado', 'manual_nota', 'revisado_por', 'revisado_en'];
 
@@ -184,6 +185,46 @@ function guardarAspirante(correo, cambios) {
   });
 }
 
+/**
+ * Da de alta a un aspirante que no llenó el formulario (p. ej. mandó su carpeta por correo)
+ * y valida su carpeta de inmediato.
+ */
+function agregarAspirante(datos) {
+  const correo = String(datos && datos.correo || '').trim().toLowerCase();
+  const nombre = String(datos && datos.nombre || '').trim();
+  const carpeta = String(datos && datos.carpeta || '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) throw new Error('Escribe un correo válido.');
+  if (!extraerFolderId_(carpeta)) throw new Error('El vínculo no es de una carpeta de Google Drive (debe contener /folders/...).');
+  conCandado_(() => {
+    const h = hoja_(CONFIG.HOJA_ASPIRANTES, COLS_ASP);
+    if (leerTabla_(h, COLS_ASP).some(x => x.correo === correo)) {
+      throw new Error('Ya existe un aspirante con el correo ' + correo + '. Ábrelo y usa «Cambiar carpeta».');
+    }
+    const a = nuevoAspirante_(correo, 'Manual');
+    Object.assign(a, { nombre, carpeta_url: carpeta, carpeta_manual: carpeta });
+    h.appendRow(COLS_ASP.map(c => celda_(a[c])));
+    h.getRange(h.getLastRow(), 1, 1, COLS_ASP.length).setNumberFormat('@');
+  });
+  return validarYObtener(correo);
+}
+
+/**
+ * Cambia el vínculo de la carpeta de un aspirante y la vuelve a validar.
+ * Vacío = volver a usar el vínculo del formulario.
+ */
+function cambiarCarpeta(correo, url) {
+  const nueva = String(url || '').trim();
+  if (nueva && !extraerFolderId_(nueva)) throw new Error('El vínculo no es de una carpeta de Google Drive (debe contener /folders/...).');
+  conCandado_(() => {
+    const h = hoja_(CONFIG.HOJA_ASPIRANTES, COLS_ASP);
+    const a = leerTabla_(h, COLS_ASP).find(x => x.correo === correo);
+    if (!a) throw new Error('No encontré al aspirante ' + correo + '.');
+    const delForm = nueva ? null : (leerRespuestas_().find(r => r.correo === correo) || {}).carpeta || '';
+    escribirCeldas_(h, COLS_ASP, a._fila, { carpeta_manual: nueva, carpeta_url: nueva || delForm, validado_en: '' });
+  });
+  return validarYObtener(correo);
+}
+
 function vistaPreviaCorreo(correo) {
   const { aspirante, docs } = buscarAspirante_(correo);
   return construirCorreo_(aspirante, docs);
@@ -221,8 +262,11 @@ function validarCarpetas(correoUnico) {
     const docsPorCorreo = agrupar_(leerTabla_(hD, COLS_DOC).map(d => { delete d._fila; return d; }), 'correo');
 
     leerRespuestas_().forEach(r => {
-      const a = aspirantes[r.correo] || nuevoAspirante_(r.correo);
-      if (a.carpeta_url !== r.carpeta) { a.carpeta_url = r.carpeta; a.validado_en = ''; }
+      const a = aspirantes[r.correo] || nuevoAspirante_(r.correo, 'Formulario');
+      if (a.origen !== 'Formulario') a.origen = a.origen ? 'Manual + formulario' : 'Formulario';
+      // Un vínculo corregido a mano en el dashboard tiene prioridad sobre el del formulario.
+      const carpeta = a.carpeta_manual || r.carpeta;
+      if (a.carpeta_url !== carpeta) { a.carpeta_url = carpeta; a.validado_en = ''; }
       if (r.nombre) a.nombre = r.nombre;
       aspirantes[r.correo] = a;
     });
@@ -247,11 +291,12 @@ function validarCarpetas(correoUnico) {
   });
 }
 
-function nuevoAspirante_(correo) {
+function nuevoAspirante_(correo, origen) {
   const a = {};
   COLS_ASP.forEach(c => { a[c] = ''; });
   a.correo = correo;
   a.decision = DECISION.PENDIENTE;
+  a.origen = origen || '';
   return a;
 }
 
@@ -523,6 +568,13 @@ function hoja_(nombre, cols) {
     return h;
   }
   const enc = h.getRange(1, 1, 1, cols.length).getDisplayValues()[0];
+  // Versiones nuevas agregan columnas al final: se completan sin tocar los datos.
+  const faltantes = enc.map((e, i) => (e ? null : i)).filter(i => i !== null);
+  if (faltantes.length && faltantes[0] > 0 && enc.slice(0, faltantes[0]).join('|') === cols.slice(0, faltantes[0]).join('|')) {
+    h.getRange(1, faltantes[0] + 1, 1, cols.length - faltantes[0]).setValues([cols.slice(faltantes[0])]).setFontWeight('bold');
+    h.getRange(1, faltantes[0] + 1, h.getMaxRows(), cols.length - faltantes[0]).setNumberFormat('@');
+    return h;
+  }
   if (enc.join('|') !== cols.join('|')) {
     throw new Error('Los encabezados de la hoja "' + nombre + '" no coinciden con los esperados. No muevas ni renombres sus columnas.');
   }

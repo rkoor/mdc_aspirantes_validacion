@@ -19,6 +19,14 @@ Si un aspirante reemplaza un archivo, la siguiente validación lo detecta y su r
 
 Todo queda guardado en dos hojas del mismo archivo: **Aspirantes** y **Documentos**. No muevas ni renombres sus columnas.
 
+## Cómo se agregan carpetas (aspirantes)
+
+- **Por el formulario (lo normal).** Cada respuesta nueva entra sola la próxima vez que se pulsa *Validar carpetas*, o en la validación de cada hora si está activada. Si un aspirante responde dos veces, se toma su última respuesta.
+- **A mano, desde el dashboard.** Botón **Agregar aspirante**: nombre, correo y vínculo de la carpeta. Sirve para quien mandó su carpeta por correo o no llenó el formulario. Se valida al momento. Si después llena el formulario, se une al mismo registro por su correo.
+- **Corregir un vínculo.** En el detalle del aspirante, **Cambiar carpeta**. El vínculo corregido tiene prioridad sobre el del formulario. Si lo dejas vacío, se vuelve a usar el del formulario.
+
+La columna `origen` de la hoja *Aspirantes* indica cómo entró cada uno (*Formulario*, *Manual* o *Manual + formulario*).
+
 ## Instalación (con tu cuenta de Gmail, para pruebas)
 
 1. **Formulario de prueba.** Crea un formulario de Google con al menos estas preguntas:

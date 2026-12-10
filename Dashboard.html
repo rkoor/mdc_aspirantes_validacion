@@ -101,6 +101,13 @@
   .correo-prev textarea { min-height: 220px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }
   .advert { font-size: 12.5px; color: var(--obs); background: var(--obs-f); padding: 6px 10px; border-radius: 6px; margin: 8px 0; }
 
+  .modal { position: fixed; top: 10vh; left: 50%; transform: translateX(-50%); width: min(520px, 94%); background: var(--panel); border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.25); padding: 18px 20px; z-index: 5; }
+  .modal h2 { margin: 0 0 4px; font-size: 17px; }
+  .campo { display: block; margin-top: 10px; }
+  .campo span { display: block; font-size: 12.5px; color: var(--suave); margin-bottom: 3px; }
+  .campo input { width: 100%; border: 1px solid var(--borde); border-radius: 6px; padding: 7px 9px; }
+  .error-form { color: var(--err); font-size: 13px; margin-top: 8px; }
+  #fondoModal { z-index: 4; }
   #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1f2328; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 90%; z-index: 10; }
   #toast.ver { opacity: 1; }
   #toast.error { background: var(--err); }
@@ -122,6 +129,7 @@
   <div class="acciones">
     <span class="usuario" id="usuario"></span>
     <button id="btnRecargar" type="button">Actualizar</button>
+    <button id="btnAgregar" type="button">Agregar aspirante</button>
     <button id="btnValidar" type="button" class="primario">Validar carpetas</button>
   </div>
 </header>
@@ -139,6 +147,19 @@
 </main>
 <div id="fondoDrawer" class="fondo-drawer" hidden></div>
 <aside id="drawer" class="drawer" hidden aria-label="Detalle del aspirante"></aside>
+<div id="fondoModal" class="fondo-drawer" hidden></div>
+<form id="modalAgregar" class="modal" hidden aria-labelledby="tituloAgregar">
+  <h2 id="tituloAgregar">Agregar aspirante</h2>
+  <div class="muted">Para quien no llenó el formulario (por ejemplo, envió su carpeta por correo). Si después llena el formulario, se une a este mismo registro por su correo.</div>
+  <label class="campo"><span>Nombre completo</span><input name="nombre" autocomplete="off"></label>
+  <label class="campo"><span>Correo</span><input name="correo" type="email" required autocomplete="off"></label>
+  <label class="campo"><span>Vínculo de la carpeta de Google Drive</span><input name="carpeta" required placeholder="https://drive.google.com/drive/folders/..." autocomplete="off"></label>
+  <div class="error-form" id="errorAgregar" hidden></div>
+  <div class="fila" style="margin-top:14px; justify-content:flex-end">
+    <button type="button" data-cerrar-modal>Cancelar</button>
+    <button type="submit" class="primario">Agregar y validar</button>
+  </div>
+</form>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -323,6 +344,7 @@ function pintarDetalle() {
     </div>
     <div class="d-body">
       ${a.validado_en && a.acceso !== 'OK' ? `<div class="caja alerta"><b>${esc(a.acceso)}.</b> ${esc(a.resumen_auto)}</div>` : ''}
+      <div class="caja" id="cajaCarpeta">${htmlCarpeta(a)}</div>
       <div class="caja casos">
         <h3>Casos especiales <span class="muted">(se validan aparte)</span></h3>
         ${E.datos.casosEspeciales.map(cs => `<label><input type="checkbox" data-accion="caso" value="${esc(cs)}" ${casos(a).includes(cs) ? 'checked' : ''}> ${esc(cs)}</label>`).join('')}
@@ -334,6 +356,16 @@ function pintarDetalle() {
       <div class="caja" id="cajaDecision">${htmlDecision(a)}</div>
       <div class="caja" id="cajaCorreo">${htmlCorreo(a)}</div>
     </div>`;
+}
+
+function htmlCarpeta(a) {
+  const url = urlSegura(a.carpeta_url);
+  return `<h3>Carpeta de Drive <span class="muted">· origen: ${esc(a.origen || 'Formulario')}${a.carpeta_manual ? ', vínculo corregido a mano' : ''}</span></h3>
+    <div class="fila">
+      ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener" style="word-break:break-all">${esc(url)}</a>` : '<span class="muted">Sin vínculo</span>'}
+      <button type="button" data-accion="editarCarpeta">Cambiar carpeta</button>
+    </div>
+    <div id="formCarpeta"></div>`;
 }
 
 function htmlDoc(d, i) {
@@ -435,6 +467,48 @@ async function guardarDecision(valor) {
   } catch (e) { toast('No se guardó: ' + msgError(e), true); }
 }
 
+function editarCarpeta() {
+  const a = actual();
+  $('#formCarpeta').innerHTML = `
+    <label class="campo"><span>Nuevo vínculo de la carpeta</span><input id="nuevaCarpeta" value="${esc(a.carpeta_manual || a.carpeta_url)}" placeholder="https://drive.google.com/drive/folders/..."></label>
+    <div class="muted" style="margin-top:4px">Tiene prioridad sobre el vínculo del formulario. ${a.carpeta_manual ? 'Déjalo vacío para volver a usar el del formulario.' : ''}</div>
+    <div class="fila" style="margin-top:8px"><button type="button" class="primario" data-accion="guardarCarpeta">Guardar y validar</button><button type="button" data-accion="cancelarCarpeta">Cancelar</button></div>`;
+  $('#nuevaCarpeta').focus();
+}
+
+async function guardarCarpeta(btn) {
+  const a = actual();
+  btn.disabled = true; btn.textContent = 'Validando…';
+  try {
+    const r = await llamar('cambiarCarpeta', a.correo, $('#nuevaCarpeta').value);
+    E.datos = r.datos; pintar(); pintarDetalle();
+    toast('Carpeta actualizada. ' + r.resumen);
+  } catch (e) { btn.disabled = false; btn.textContent = 'Guardar y validar'; toast(msgError(e), true); }
+}
+
+function abrirModalAgregar() {
+  const f = $('#modalAgregar');
+  f.reset(); $('#errorAgregar').hidden = true;
+  f.hidden = false; $('#fondoModal').hidden = false;
+  f.querySelector('input').focus();
+}
+function cerrarModalAgregar() { $('#modalAgregar').hidden = true; $('#fondoModal').hidden = true; }
+
+async function enviarAgregar(ev) {
+  ev.preventDefault();
+  const f = ev.target, btn = f.querySelector('[type=submit]');
+  const datos = { nombre: f.nombre.value, correo: f.correo.value, carpeta: f.carpeta.value };
+  btn.disabled = true; btn.textContent = 'Validando…'; $('#errorAgregar').hidden = true;
+  try {
+    const r = await llamar('agregarAspirante', datos);
+    E.datos = r.datos; $('#aviso').hidden = true;
+    cerrarModalAgregar(); pintar();
+    abrir(datos.correo.trim().toLowerCase());
+    toast('Aspirante agregado. ' + r.resumen);
+  } catch (e) { $('#errorAgregar').textContent = msgError(e); $('#errorAgregar').hidden = false; }
+  finally { btn.disabled = false; btn.textContent = 'Agregar y validar'; }
+}
+
 async function prepararCorreo() {
   const a = actual();
   const caja = $('#prevCorreo');
@@ -475,6 +549,10 @@ async function enviar(btn) {
 // ─────────────── Eventos ───────────────
 $('#btnValidar').addEventListener('click', () => validar(null));
 $('#btnRecargar').addEventListener('click', cargar);
+$('#btnAgregar').addEventListener('click', abrirModalAgregar);
+$('#modalAgregar').addEventListener('submit', enviarAgregar);
+$('#modalAgregar').addEventListener('click', e => { if (e.target.closest('[data-cerrar-modal]')) cerrarModalAgregar(); });
+$('#fondoModal').addEventListener('click', cerrarModalAgregar);
 $('#buscar').addEventListener('input', e => { E.busqueda = e.target.value; pintar(); });
 $('#filtro').addEventListener('change', e => { E.filtro = e.target.value; pintar(); });
 $('#kpis').addEventListener('click', e => {
@@ -487,7 +565,11 @@ $('#lista').addEventListener('keydown', e => {
   if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); abrir(tr.dataset.correo); }
 });
 $('#fondoDrawer').addEventListener('click', cerrar);
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && E.correo) cerrar(); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (!$('#modalAgregar').hidden) cerrarModalAgregar();
+  else if (E.correo) cerrar();
+});
 
 $('#drawer').addEventListener('click', e => {
   const b = e.target.closest('[data-accion]');
@@ -500,6 +582,9 @@ $('#drawer').addEventListener('click', e => {
   else if (acc === 'guardarDecision') guardarDecision(null);
   else if (acc === 'prevCorreo') prepararCorreo();
   else if (acc === 'cancelarCorreo') $('#prevCorreo').innerHTML = '';
+  else if (acc === 'editarCarpeta') editarCarpeta();
+  else if (acc === 'cancelarCarpeta') $('#formCarpeta').innerHTML = '';
+  else if (acc === 'guardarCarpeta') guardarCarpeta(b);
   else if (acc === 'enviar') enviar(b);
 });
 $('#drawer').addEventListener('change', e => { if (e.target.dataset.accion === 'caso') guardarCasos(); });
@@ -614,6 +699,21 @@ function crearDemo() {
       if (a.comentario_comite) cuerpo += '\nComentarios del comité:\n' + a.comentario_comite + '\n';
       cuerpo += '\nSaludos,\nMaestría en Ciencia de Datos · CUCEA';
       return { para: a.correo, asunto: completa ? 'MCD · Tu documentación está completa' : 'MCD · Correcciones en tu documentación', cuerpo };
+    },
+    agregarAspirante: d => {
+      const correo = (d.correo || '').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) throw new Error('Escribe un correo válido.');
+      if (!/\/folders\/[\w-]{10,}/.test(d.carpeta)) throw new Error('El vínculo no es de una carpeta de Google Drive (debe contener /folders/...).');
+      if (buscar(correo)) throw new Error('Ya existe un aspirante con el correo ' + correo + '. Ábrelo y usa «Cambiar carpeta».');
+      datos.aspirantes.push(asp(correo, d.nombre.trim(), { origen: 'Manual', carpeta_url: d.carpeta.trim(), carpeta_manual: d.carpeta.trim(), validado_en: ahora() }, docs(correo, 'Pendiente')));
+      return { resumen: 'Se validó 1 aspirante. (demo)', datos };
+    },
+    cambiarCarpeta: (c, url) => {
+      if (url.trim() && !/\/folders\/[\w-]{10,}/.test(url)) throw new Error('El vínculo no es de una carpeta de Google Drive (debe contener /folders/...).');
+      const a = buscar(c);
+      Object.assign(a, { carpeta_manual: url.trim(), carpeta_url: url.trim(), validado_en: ahora() });
+      if (a.acceso !== 'OK' && url.trim()) Object.assign(a, { acceso: 'OK', estado_auto: 'OK', resumen_auto: 'Todos los documentos cumplen el formato', docs: docs(c, 'Pendiente') });
+      return { resumen: 'Se validó 1 aspirante. (demo)', datos };
     },
     enviarCorreo: c => {
       const r = { notificado_en: ahora(), notificado_por: datos.usuario, cuotaRestante: 99 };
